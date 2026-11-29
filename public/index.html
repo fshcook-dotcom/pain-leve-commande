@@ -196,6 +196,45 @@
     border-bottom:1px solid var(--line);
   }
   .product-row:last-child{ border-bottom:none; }
+
+  .compo-link{
+    background:none; border:none; padding:0; margin-top:4px;
+    font:inherit; font-size:0.74rem; color:var(--wheat-deep);
+    text-decoration:underline; text-underline-offset:2px; cursor:pointer;
+  }
+  .compo-link:hover{ color:var(--crust); }
+  .compo-overlay{
+    position:fixed; inset:0; z-index:50;
+    background:rgba(43,36,32,0.55);
+    display:none; align-items:center; justify-content:center;
+    padding:20px;
+  }
+  .compo-overlay.open{ display:flex; }
+  .compo-box{
+    background:var(--flour);
+    border:1px solid var(--line);
+    border-radius:2px;
+    max-width:420px; width:100%; max-height:85vh; overflow:auto;
+    padding:22px 22px 18px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.25);
+  }
+  .compo-title{
+    font-family:'Fraunces', serif; font-weight:600; font-size:1.2rem;
+    color:var(--crust); margin:0 0 12px;
+  }
+  .compo-label{
+    font-size:0.68rem; letter-spacing:0.08em; text-transform:uppercase;
+    color:var(--wheat-deep); margin:12px 0 3px;
+  }
+  .compo-text{ font-size:0.9rem; line-height:1.5; margin:0; }
+  .compo-text b{ font-weight:600; color:var(--crust); }
+  .compo-foot{ font-size:0.76rem; color:var(--crust-soft); margin-top:14px; line-height:1.45; }
+  .compo-close{
+    margin-top:16px; width:100%; padding:10px;
+    background:transparent; border:1px solid var(--crust); color:var(--crust);
+    font:inherit; font-size:0.85rem; cursor:pointer;
+  }
+  .compo-close:hover{ background:var(--crust); color:var(--flour); }
   .pname{ font-weight:500; font-size:0.98rem; }
   .pprice{ color:var(--crust-soft); font-size:0.82rem; margin-top:2px; }
   .stepper{
@@ -432,6 +471,56 @@
     { id: "brioche300",   name: "Brioche 300 g",        category: "Viennoiserie", price: 7, days: [5] },
     { id: "ciabatta4",    name: "Ciabattas 160 g (lot de 4)", category: "Ciabattas", price: 8.4 },
   ];
+
+  // ---- Composition et allergènes (affichés AVANT le paiement) ----
+  // Les allergènes sont mis en gras dans la liste des ingrédients.
+  // Pour modifier un texte : changer la ligne du produit ci-dessous.
+  // Mention « traces possibles » volontairement retirée en attendant la réponse de la DDPP.
+  const COMPO_NOTE = "";
+  const PATE_BASE = "Farines de <b>blés</b> anciens et de <b>seigle</b>, eau, levain naturel, sel";
+  const GLUTEN_BASE = "Gluten (blé, seigle)";
+  const COMPOSITIONS = {
+    campagne700:  { ingredients: PATE_BASE + ".", allergenes: GLUTEN_BASE },
+    graines700:   { ingredients: PATE_BASE + ", graines de pavot, de lin brun, de lin doré, de courge et de <b>sésame</b>.", allergenes: GLUTEN_BASE + " · Sésame" },
+    noix700:      { ingredients: PATE_BASE + ", <b>noix</b>.", allergenes: GLUTEN_BASE + " · Fruits à coque (noix)" },
+    complet700:   { ingredients: PATE_BASE + ", son.", allergenes: GLUTEN_BASE },
+    raisins700:   { ingredients: PATE_BASE + ", raisins secs.", allergenes: GLUTEN_BASE },
+    epeautre500:  { ingredients: "Farine de grand <b>épeautre</b>, eau, levain naturel, sel.", allergenes: "Gluten (épeautre)" },
+    nordique500:  { ingredients: "Farines de <b>seigle</b> et de <b>blés</b> anciens, eau, levain naturel, sel, graines de lin brun, de lin doré, de tournesol, de courge, <b>flocons d'avoine</b>.", allergenes: "Gluten (blé, seigle, avoine)" },
+    campagne2kg:  { ingredients: PATE_BASE + ".", allergenes: GLUTEN_BASE },
+    campagne3kg:  { ingredients: PATE_BASE + ".", allergenes: GLUTEN_BASE },
+    brioche300:   { ingredients: "Farine de <b>blé</b>, <b>œufs</b>, pur <b>beurre</b>, sucre. Aucun arôme ajouté.", allergenes: "Gluten (blé) · Œufs · Lait (beurre)" },
+    ciabatta4:    { ingredients: "Farine de <b>blé</b>, eau, huile d'olive, levain naturel, levure, sel.", allergenes: "Gluten (blé)" },
+  };
+  const compoOverlay = document.createElement("div");
+  compoOverlay.className = "compo-overlay";
+  compoOverlay.setAttribute("role", "dialog");
+  compoOverlay.setAttribute("aria-modal", "true");
+  compoOverlay.setAttribute("aria-labelledby", "compo-title");
+  compoOverlay.innerHTML = `
+    <div class="compo-box">
+      <h3 class="compo-title" id="compo-title"></h3>
+      <div class="compo-label">Ingrédients</div>
+      <p class="compo-text" id="compo-ingredients"></p>
+      <div class="compo-label">Allergènes</div>
+      <p class="compo-text" id="compo-allergenes"></p>
+      <button type="button" class="compo-close" id="compo-close">Fermer</button>
+    </div>`;
+  document.body.appendChild(compoOverlay);
+  function openCompo(id){
+    const p = PRODUCTS.find(x => x.id === id);
+    const c = COMPOSITIONS[id];
+    if(!p || !c) return;
+    document.getElementById("compo-title").textContent = p.name;
+    document.getElementById("compo-ingredients").innerHTML = c.ingredients;
+    document.getElementById("compo-allergenes").innerHTML = "<b>" + c.allergenes + "</b>";
+    compoOverlay.classList.add("open");
+    document.getElementById("compo-close").focus();
+  }
+  function closeCompo(){ compoOverlay.classList.remove("open"); }
+  compoOverlay.addEventListener("click", e => { if(e.target === compoOverlay) closeCompo(); });
+  document.getElementById("compo-close").addEventListener("click", closeCompo);
+  document.addEventListener("keydown", e => { if(e.key === "Escape") closeCompo(); });
   const LEAD_DAYS = 2;
 
   // ---- State ----
@@ -610,6 +699,7 @@
         <div>
           <div class="pname">${p.name}</div>
           <div class="pprice">${p.price.toFixed(2)} €</div>
+          ${COMPOSITIONS[p.id] ? `<button type="button" class="compo-link" data-compo="${p.id}">Composition et allergènes</button>` : ""}
         </div>
         <div class="stepper">
           <button aria-label="Retirer un ${p.name}" data-act="dec">–</button>
@@ -617,6 +707,8 @@
           <button aria-label="Ajouter un ${p.name}" data-act="inc">+</button>
         </div>
       `;
+      const compoBtn = row.querySelector(".compo-link");
+      if(compoBtn) compoBtn.addEventListener("click", () => openCompo(p.id));
       row.querySelector('[data-act="inc"]').addEventListener("click", () => changeQty(p.id, 1));
       row.querySelector('[data-act="dec"]').addEventListener("click", () => changeQty(p.id, -1));
       productList.appendChild(row);
